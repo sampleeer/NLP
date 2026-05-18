@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+data/raw/*
+data/processed/*
+models/*
+submissions/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!models/.gitkeep
+!submissions/.gitkeep
+reports/*.aux
+reports/*.log
+reports/*.out
+reports/*.pdf
+

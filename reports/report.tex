@@ -1,0 +1,97 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+
+\title{Disaster-Related Tweet Classification with Classical and Transformer-Based NLP Models}
+\author{Pavel Nekhaenko}
+\date{May 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This project studies binary classification of tweets into disaster-related and non-disaster messages using the Kaggle Natural Language Processing with Disaster Tweets dataset. The code is available at: \url{https://github.com/yournickname/disaster-tweets-classification}.
+\end{abstract}
+
+\section{Introduction}
+Social media is often used during emergencies, but short informal posts are noisy, ambiguous, and difficult to filter manually. Automatic classification of disaster-related tweets can help monitoring systems identify relevant messages faster. This work compares classical sparse text models and transformer-based fine-tuning for binary disaster tweet classification.
+
+\subsection{Team}
+Pavel Nekhaenko prepared the dataset processing pipeline, trained baseline and transformer models, analyzed the results, and wrote the report.
+
+\section{Related Work}
+The main previous-art source for this task is the Kaggle competition ``Natural Language Processing with Disaster Tweets'', which provides the dataset, public leaderboard, evaluation protocol, and public notebook solutions. The dataset was originally provided by Figure Eight and contains tweet texts, optional keywords and locations, and binary labels.
+
+Classical text classification baselines usually rely on bag-of-words or TF-IDF representations with linear classifiers such as logistic regression or linear support vector machines. Transformer-based approaches build on BERT \cite{devlin2019bert} and its compressed variant DistilBERT \cite{sanh2019distilbert}. Public Kaggle solutions also commonly use BERT-like encoders, ensembling, text cleaning, and threshold tuning.
+
+\section{Model Description}
+The project evaluates three approaches. First, tweets are cleaned by replacing URLs and user mentions with special placeholders and normalizing whitespace. The keyword field is prepended to the tweet text when available.
+
+The first baseline is TF-IDF with logistic regression. The second baseline is TF-IDF with a linear SVM. The main neural approach fine-tunes DistilBERT for binary sequence classification. For a tweet $x$, the model estimates $P(y=1 \mid x)$ and predicts disaster-related content when this probability exceeds the decision threshold.
+
+\section{Dataset}
+The dataset is the Kaggle Natural Language Processing with Disaster Tweets competition dataset. It contains short English tweets and a binary target. The training file includes the columns \texttt{id}, \texttt{keyword}, \texttt{location}, \texttt{text}, and \texttt{target}; the test file has the same fields except \texttt{target}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Split & Objects & Labels available \\
+\midrule
+Train & 7,613 & yes \\
+Test & 3,263 & no \\
+\bottomrule
+\end{tabular}
+\caption{Kaggle Disaster Tweets dataset statistics.}
+\end{table}
+
+For local model selection, the labeled training data is split into train and validation parts using a stratified 80/20 split.
+
+\section{Experiments}
+\subsection{Metrics}
+The primary metric is F1 score, matching the Kaggle competition. It is defined as:
+\[
+F_1 = 2 \cdot \frac{precision \cdot recall}{precision + recall}.
+\]
+Accuracy, precision, recall, and ROC-AUC are also reported for local validation.
+
+\subsection{Experiment Setup}
+All experiments use seed 42 and the same stratified validation split. TF-IDF baselines use word unigrams and bigrams, sublinear term frequency scaling, and up to 50,000 features. Logistic regression is tuned over several regularization strengths. The transformer experiment fine-tunes \texttt{distilbert-base-uncased} for four epochs with maximum sequence length 128.
+
+\subsection{Baselines}
+The baselines are TF-IDF + Logistic Regression and TF-IDF + Linear SVM. They are included because they are strong, reproducible classical NLP approaches for short-text classification.
+
+\section{Results}
+This section should be filled after running the experiments.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Model & Accuracy & Precision & Recall & F1 \\
+\midrule
+TF-IDF + Logistic Regression & TBD & TBD & TBD & TBD \\
+TF-IDF + Linear SVM & TBD & TBD & TBD & TBD \\
+DistilBERT fine-tuning & TBD & TBD & TBD & TBD \\
+\bottomrule
+\end{tabular}
+\caption{Validation results on the stratified split.}
+\end{table}
+
+\section{Conclusion}
+This project implements a reproducible comparison of classical and transformer-based models for disaster tweet classification. The final version should summarize the best validation result, Kaggle submission score, and the comparison with public previous art.
+
+\begin{thebibliography}{9}
+\bibitem{devlin2019bert}
+Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. NAACL, 2019.
+
+\bibitem{sanh2019distilbert}
+Victor Sanh, Lysandre Debut, Julien Chaumond, and Thomas Wolf. DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter. NeurIPS EMC Workshop, 2019.
+\end{thebibliography}
+
+\end{document}
+

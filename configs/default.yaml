@@ -1,0 +1,36 @@
+seed: 42
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  train_file: train.csv
+  test_file: test.csv
+  sample_submission_file: sample_submission.csv
+  valid_size: 0.2
+
+features:
+  text_column: text
+  target_column: target
+  use_keyword: true
+  use_location: false
+
+baseline:
+  max_features: 50000
+  ngram_range: [1, 2]
+  min_df: 2
+  c_values: [0.25, 0.5, 1.0, 2.0, 4.0]
+
+transformer:
+  model_name: distilbert-base-uncased
+  max_length: 128
+  learning_rate: 0.00002
+  weight_decay: 0.01
+  train_batch_size: 16
+  eval_batch_size: 32
+  num_train_epochs: 4
+  warmup_ratio: 0.1
+
+outputs:
+  models_dir: models
+  submissions_dir: submissions
+
