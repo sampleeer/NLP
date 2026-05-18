@@ -60,6 +60,8 @@ Create a Kaggle submission from the best available model:
 
 ```bash
 PYTHONPATH=src python -m disaster_tweets.predict --config configs/default.yaml --model baseline
+PYTHONPATH=src python -m disaster_tweets.predict --config configs/default.yaml --model transformer
+PYTHONPATH=src python -m disaster_tweets.predict --config configs/default.yaml --model ensemble
 ```
 
 ## Planned Report Claims
@@ -72,4 +74,3 @@ The report should compare:
 - Public Kaggle leaderboard and notebook results as previous art.
 
 Primary metric: F1 score, matching the Kaggle competition metric.
-

@@ -17,7 +17,7 @@ from transformers import (
 )
 
 from .config import load_config, project_path
-from .metrics import binary_metrics
+from .metrics import binary_metrics, find_best_threshold
 
 
 def main() -> None:
@@ -63,7 +63,7 @@ def main() -> None:
         num_train_epochs=config["transformer"]["num_train_epochs"],
         weight_decay=config["transformer"]["weight_decay"],
         warmup_ratio=config["transformer"]["warmup_ratio"],
-        evaluation_strategy="epoch",
+        eval_strategy="epoch",
         save_strategy="epoch",
         load_best_model_at_end=True,
         metric_for_best_model="f1",
@@ -84,13 +84,18 @@ def main() -> None:
 
     predictions = trainer.predict(valid_ds)
     scores = predictions.predictions[:, 1]
-    preds = np.argmax(predictions.predictions, axis=-1)
+    threshold, tuned_f1 = find_best_threshold(valid_df[target_column], scores)
+    preds = (scores >= threshold).astype(int)
     metrics = binary_metrics(valid_df[target_column], preds, scores)
     metrics["model"] = model_name
+    metrics["threshold"] = threshold
+    metrics["tuned_f1"] = tuned_f1
 
     trainer.save_model(str(output_dir / "best"))
     tokenizer.save_pretrained(str(output_dir / "best"))
     with (models_dir / "transformer_metrics.json").open("w", encoding="utf-8") as file:
+        json.dump(metrics, file, indent=2)
+    with (models_dir / "transformer_meta.json").open("w", encoding="utf-8") as file:
         json.dump(metrics, file, indent=2)
 
     print(json.dumps(metrics, indent=2))
@@ -98,4 +103,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
