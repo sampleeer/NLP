@@ -39,16 +39,19 @@ class CFG:
     seed: int = 42
     input_dir: str = "/kaggle/input/nlp-getting-started"
     output_dir: str = "/kaggle/working"
-    model_name: str = "microsoft/deberta-v3-small"
-    # If DeBERTa tokenizer dependency is unavailable, switch to:
-    # model_name: str = "roberta-base"
+    # DeBERTa-v3-small can give a better score, but on some Kaggle CUDA stacks it
+    # may become numerically unstable. RoBERTa is the safer default.
+    model_name: str = "roberta-base"
+    # Faster fallback:
     # model_name: str = "distilbert-base-uncased"
-    max_length: int = 160
+    # Riskier stronger candidate:
+    # model_name: str = "microsoft/deberta-v3-small"
+    max_length: int = 128
     valid_size: float = 0.2
     epochs: int = 4
     train_batch_size: int = 16
     valid_batch_size: int = 32
-    learning_rate: float = 2e-5
+    learning_rate: float = 1e-5
     weight_decay: float = 0.01
     warmup_ratio: float = 0.1
     use_keyword: bool = True
@@ -107,11 +110,13 @@ def metrics(y_true, y_pred, y_score=None) -> dict[str, float]:
         "f1": f1_score(y_true, y_pred, zero_division=0),
     }
     if y_score is not None and len(np.unique(y_true)) == 2:
+        y_score = np.nan_to_num(y_score, nan=0.5, posinf=1.0, neginf=0.0)
         out["roc_auc"] = roc_auc_score(y_true, y_score)
     return {k: float(v) for k, v in out.items()}
 
 
 def find_best_threshold(y_true, scores, start=0.0, stop=1.0, steps=401) -> tuple[float, float]:
+    scores = np.nan_to_num(scores, nan=0.5, posinf=1.0, neginf=0.0)
     best_threshold = 0.5
     best_f1 = -1.0
     for threshold in np.linspace(start, stop, steps):
@@ -215,11 +220,21 @@ def train_transformer(train_df, valid_df):
     for epoch in range(cfg.epochs):
         model.train()
         losses = []
+        nan_batches = 0
         progress = tqdm(train_loader, desc=f"epoch {epoch + 1}/{cfg.epochs}")
         for batch in progress:
             batch = {k: v.to(device) for k, v in batch.items()}
             optimizer.zero_grad(set_to_none=True)
             out = model(**batch)
+            if not torch.isfinite(out.loss):
+                nan_batches += 1
+                if nan_batches >= 3:
+                    raise RuntimeError(
+                        "Training became numerically unstable: loss is NaN. "
+                        "Restart the session and use roberta-base/distilbert-base-uncased "
+                        "or lower learning_rate."
+                    )
+                continue
             out.loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
@@ -228,6 +243,7 @@ def train_transformer(train_df, valid_df):
             progress.set_postfix(loss=np.mean(losses[-50:]))
 
         valid_scores = predict_transformer_scores(model, tokenizer, valid_df["clean_text"].tolist(), device)
+        valid_scores = np.nan_to_num(valid_scores, nan=0.5, posinf=1.0, neginf=0.0)
         threshold, valid_f1 = find_best_threshold(valid_df["target"].values, valid_scores)
         valid_preds = (valid_scores >= threshold).astype(int)
         valid_metrics = metrics(valid_df["target"], valid_preds, valid_scores)
@@ -329,4 +345,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
