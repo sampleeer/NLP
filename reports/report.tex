@@ -1,10 +1,11 @@
 \documentclass{article}
-\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amsthm,amssymb}
 \usepackage[T1]{fontenc}
-\usepackage{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
 \usepackage{graphicx}
+\usepackage{hyperref}
 \usepackage{booktabs}
-\usepackage{amsmath}
 
 \title{Disaster-Related Tweet Classification with Classical and Transformer-Based NLP Models}
 \author{Pavel Nekhaenko}
@@ -12,7 +13,6 @@
 
 \begin{document}
 \maketitle
-
 \begin{abstract}
 This project studies binary classification of tweets into disaster-related and non-disaster messages using the Kaggle Natural Language Processing with Disaster Tweets dataset. We compare a classical TF-IDF baseline, transformer fine-tuning with RoBERTa, and a probability-level ensemble. The best validation result is obtained by the RoBERTa + TF-IDF ensemble with F1 = 0.8317. The code is available at: \url{https://github.com/yournickname/disaster-tweets-classification}.
 \end{abstract}
@@ -21,14 +21,17 @@ This project studies binary classification of tweets into disaster-related and n
 Social media is often used during emergencies, but short informal posts are noisy, ambiguous, and difficult to filter manually. Automatic classification of disaster-related tweets can help monitoring systems identify relevant messages faster. The main challenge is that disaster-related words are often used metaphorically, for example in jokes, songs, sports, or everyday complaints. This work compares classical sparse text models and transformer-based fine-tuning for binary disaster tweet classification.
 
 \subsection{Team}
-Pavel Nekhaenko prepared the dataset processing pipeline, trained baseline and transformer models, analyzed the results, and wrote the report.
+\textbf{Pavel Nekhaenko} prepared the dataset processing pipeline, trained baseline and transformer models, analyzed the results, and wrote the report.
 
 \section{Related Work}
-The closest previous-art source for this exact benchmark is the Kaggle competition ``Natural Language Processing with Disaster Tweets'', which provides the dataset, public leaderboard, evaluation protocol, and public notebook solutions. The dataset was originally provided by Figure Eight / CrowdFlower and contains tweet texts, optional keywords and locations, and binary labels.
+\label{sec:related}
+The closest previous-art source for this exact benchmark is the Kaggle competition ``Natural Language Processing with Disaster Tweets'', which provides the dataset, public leaderboard, evaluation protocol, and public notebook solutions~\cite{kaggle_disaster_tweets}. The dataset was originally provided by Figure Eight / CrowdFlower and contains tweet texts, optional keywords and locations, and binary labels.
 
-Classical text classification baselines usually rely on bag-of-words or TF-IDF representations with linear classifiers such as logistic regression or linear support vector machines. Transformer-based approaches build on BERT \cite{devlin2019bert}, RoBERTa \cite{liu2019roberta}, and compressed variants such as DistilBERT \cite{sanh2019distilbert}. Public Kaggle solutions commonly use BERT-like encoders, ensembling, text cleaning, and validation-tuned decision thresholds.
+Classical text classification baselines usually rely on bag-of-words or TF-IDF representations with linear classifiers such as logistic regression or linear support vector machines. Transformer-based approaches build on the BERT family of models, including BERT, RoBERTa, and DistilBERT~\cite{devlin2019bert,liu2019roberta,sanh2019distilbert}. Public Kaggle solutions commonly use BERT-like encoders, ensembling, text cleaning, and validation-tuned decision thresholds.
 
-Disaster-related social media classification is also studied beyond this Kaggle benchmark. Related datasets include CrisisNLP, CrisisLex, and HumAID, where models are used to detect informative or disaster-related posts during emergency events. These works motivate the use of pretrained language models because tweets are short, noisy, and context-dependent.
+We also consider Kaggle project repositories and discussions as practical previous art. A comparable project by Sriram et al.~\cite{sriram2020github} reports a broad comparison of CountVectorizer/Ridge, Naive Bayes, SVM, LSTM, BERT, and K-fold BERT-based models, with the best reported F1 score of 0.83573. Kaggle discussions additionally suggest that public scores above 0.85 often depend on manual label cleaning or leaked test labels rather than only model architecture~\cite{kaggle_discussion_085}.
+
+Disaster-related social media classification is studied beyond this Kaggle benchmark. Related crisis NLP work includes safety information mining after disasters~\cite{neubig2011safety}, Twitter crisis corpora~\cite{imran2016twitter}, and disaster-event analysis from Twitter~\cite{alam2018twitter}. These works motivate the use of pretrained language models because tweets are short, noisy, and context-dependent.
 
 \section{Model Description}
 The project evaluates three approaches. First, tweets are cleaned by replacing URLs and user mentions with special placeholders and normalizing whitespace. The keyword field is prepended to the tweet text when available, because it often provides useful event-related context.
@@ -42,22 +45,26 @@ s(x) = \alpha s_{\text{RoBERTa}}(x) + (1-\alpha)s_{\text{TF-IDF}}(x).
 The best validation setting uses $\alpha=0.9$ and threshold $0.3875$.
 
 \section{Dataset}
-The dataset is the Kaggle Natural Language Processing with Disaster Tweets competition dataset. It contains short English tweets and a binary target. The training file includes the columns \texttt{id}, \texttt{keyword}, \texttt{location}, \texttt{text}, and \texttt{target}; the test file has the same fields except \texttt{target}.
+The dataset is the Kaggle Natural Language Processing with Disaster Tweets competition dataset~\cite{kaggle_disaster_tweets}. It contains short English tweets and a binary target. The training file includes the columns \texttt{id}, \texttt{keyword}, \texttt{location}, \texttt{text}, and \texttt{target}; the test file has the same fields except \texttt{target}. The data can be obtained from the Kaggle competition page.
 
-\begin{table}[h]
-\centering
-\begin{tabular}{lrr}
-\toprule
-Split & Objects & Labels available \\
-\midrule
-Train & 7,613 & yes \\
-Test & 3,263 & no \\
-\bottomrule
+\begin{table}[tbh!]
+\begin{center}
+\begin{tabular}[t]{|l|cc|}
+\hline
+ & Train & Test \\
+\hline
+Objects & 7,613 & 3,263 \\
+Labels available & yes & no \\
+Mean characters & 92.45 & 93.46 \\
+Mean tokens & 17.34 & 17.55 \\
+\hline
 \end{tabular}
-\caption{Kaggle Disaster Tweets dataset statistics.}
+\caption{Statistics of the Kaggle Disaster Tweets dataset.}
+\label{tab:statistics}
+\end{center}
 \end{table}
 
-The labeled training set is moderately imbalanced: 4,342 tweets are non-disaster and 3,271 are disaster-related. The positive class rate is 42.97\%. The average tweet length is 92.45 characters and 17.34 tokens in train, and 93.46 characters and 17.55 tokens in test. The keyword field is missing in only 0.8\% of train examples, while the location field is missing in 33.27\%, so the model uses keyword but not location by default.
+The labeled training set is moderately imbalanced: 4,342 tweets are non-disaster and 3,271 are disaster-related. The positive class rate is 42.97\%. The keyword field is missing in only 0.8\% of train examples, while the location field is missing in 33.27\%, so the model uses keyword but not location by default.
 
 \section{Experiments}
 \subsection{Metrics}
@@ -74,7 +81,7 @@ The main experiments use seed 42 and a stratified 80/20 train-validation split. 
 The main baseline is TF-IDF + Logistic Regression. It is included because it is simple, reproducible, fast, and competitive for short-text classification. We also tested a TF-IDF + Linear SVM baseline locally during development, but logistic regression was kept as the main baseline because it provides calibrated probabilities for ensembling.
 
 \section{Results}
-\begin{table}[h]
+\begin{table}[!tbh]
 \centering
 \small
 \begin{tabular}{lrrrrr}
@@ -90,6 +97,7 @@ RoBERTa + TF-IDF & 0.8562 & 0.8362 & 0.8272 & 0.8317 & 0.9080 \\
 \bottomrule
 \end{tabular}
 \caption{Validation results on the stratified split.}
+\label{tab:results}
 \end{table}
 
 The transformer model substantially improves over the TF-IDF baseline: F1 increases from 0.7871 to 0.8317. This suggests that contextual representations help distinguish literal disaster reports from metaphorical uses of disaster-related vocabulary. The ensemble does not improve F1 over the best RoBERTa epoch on this split, but it improves ROC-AUC from 0.9064 to 0.9080, indicating slightly better ranking quality.
@@ -105,15 +113,6 @@ On a validation split, exact duplicate lookup covers 11.75\% of validation rows.
 \section{Conclusion}
 This project implements a reproducible comparison of classical and transformer-based models for disaster tweet classification. The TF-IDF + Logistic Regression baseline reaches F1 = 0.7871, while RoBERTa fine-tuning reaches F1 = 0.8317. The final submitted model is a RoBERTa + TF-IDF ensemble with validation-tuned thresholding. The project also includes a leakage audit showing why near-perfect leaderboard scores should not be interpreted as honest reproducible SotA for the task.
 
-\begin{thebibliography}{9}
-\bibitem{devlin2019bert}
-Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. NAACL, 2019.
-
-\bibitem{liu2019roberta}
-Yinhan Liu, Myle Ott, Naman Goyal, Jingfei Du, Mandar Joshi, Danqi Chen, Omer Levy, Mike Lewis, Luke Zettlemoyer, and Veselin Stoyanov. RoBERTa: A Robustly Optimized BERT Pretraining Approach. arXiv preprint arXiv:1907.11692, 2019.
-
-\bibitem{sanh2019distilbert}
-Victor Sanh, Lysandre Debut, Julien Chaumond, and Thomas Wolf. DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter. NeurIPS EMC Workshop, 2019.
-\end{thebibliography}
-
+\bibliographystyle{apalike}
+\bibliography{lit}
 \end{document}
