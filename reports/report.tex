@@ -34,15 +34,23 @@ We also consider Kaggle project repositories and discussions as practical previo
 Disaster-related social media classification is studied beyond this Kaggle benchmark. Related crisis NLP work includes safety information mining after disasters~\cite{neubig2011safety}, Twitter crisis corpora~\cite{imran2016twitter}, and disaster-event analysis from Twitter~\cite{alam2018twitter}. These works motivate the use of pretrained language models because tweets are short, noisy, and context-dependent.
 
 \section{Model Description}
-The project evaluates three approaches. First, tweets are cleaned by replacing URLs and user mentions with special placeholders and normalizing whitespace. The keyword field is prepended to the tweet text when available, because it often provides useful event-related context.
+\subsection{Preprocessing}
+All experiments use the same lightweight preprocessing pipeline. URLs are replaced with the \texttt{URL} placeholder and user mentions are replaced with the \texttt{USER} placeholder. HTML-like artifacts and repeated whitespace are normalized, while the original word order and most lexical content are preserved. We intentionally avoid aggressive stop-word removal because negations are important for this task: a phrase such as ``not a cyclone'' can change class after removing ``not''. The keyword field is prepended to the tweet text when available, because it often provides useful event-related context. The location field is not used by default because it is missing for about one third of the training set and is much noisier than the keyword field.
 
-The classical baseline is TF-IDF with logistic regression. TF-IDF features include word unigrams and bigrams and character n-grams. This baseline is strong for short text classification because it captures frequent lexical indicators and robust subword patterns.
+\subsection{TF-IDF Baseline}
+The classical baseline is TF-IDF with logistic regression. TF-IDF features include word unigrams and bigrams and character n-grams of length 3 to 5. Word n-grams capture explicit disaster-related phrases, while character n-grams make the model more robust to hashtags, spelling variants, and informal tweet writing. Logistic regression is trained with $C=2.0$ and the final decision threshold is selected on validation F1. This baseline is simple, fast, and interpretable, and it provides calibrated probabilities that can later be combined with transformer probabilities.
 
-The main neural approach fine-tunes \texttt{roberta-base} for binary sequence classification. For a tweet $x$, the model estimates $P(y=1 \mid x)$ and predicts disaster-related content when this probability exceeds a validation-tuned threshold. The final approach is a probability-level ensemble:
+\subsection{Transformer Fine-tuning}
+The main neural approach fine-tunes \texttt{roberta-base} for binary sequence classification. RoBERTa was chosen after an initial DistilBERT experiment because it produced stronger validation quality while remaining practical to train on Kaggle GPU. We also attempted DeBERTa-v3-small, but it became numerically unstable in the Kaggle environment and produced NaN losses, so it was not used as the final model. For a tweet $x$, RoBERTa estimates $P(y=1 \mid x)$ and predicts disaster-related content when this probability exceeds a validation-tuned threshold.
+
+Training is performed for four epochs. After each epoch, the model is evaluated on the validation split and the threshold is tuned for F1. This is important because the competition metric is F1 rather than log loss or accuracy, and the best F1 threshold is not always 0.5. The best validation epoch is the fourth epoch in our main run.
+
+\subsection{Probability Ensemble}
+The final approach is a probability-level ensemble:
 \[
 s(x) = \alpha s_{\text{RoBERTa}}(x) + (1-\alpha)s_{\text{TF-IDF}}(x).
 \]
-The best validation setting uses $\alpha=0.9$ and threshold $0.3875$.
+The best validation setting uses $\alpha=0.9$ and threshold $0.3875$. The motivation is that RoBERTa captures contextual semantics, while TF-IDF remains useful for rare lexical cues and keywords that may be underrepresented during fine-tuning.
 
 \section{Dataset}
 The dataset is the Kaggle Natural Language Processing with Disaster Tweets competition dataset~\cite{kaggle_disaster_tweets}. It contains short English tweets and a binary target. The training file includes the columns \texttt{id}, \texttt{keyword}, \texttt{location}, \texttt{text}, and \texttt{target}; the test file has the same fields except \texttt{target}. The data can be obtained from the Kaggle competition page.
@@ -77,6 +85,8 @@ Accuracy, precision, recall, and ROC-AUC are also reported for local validation.
 \subsection{Experiment Setup}
 The main experiments use seed 42 and a stratified 80/20 train-validation split. TF-IDF uses word unigrams and bigrams, character n-grams from length 3 to 5, sublinear term frequency scaling, and logistic regression with $C=2.0$. RoBERTa is fine-tuned for four epochs with maximum sequence length 128, batch size 16, learning rate $10^{-5}$, weight decay 0.01, and a linear warmup schedule. Decision thresholds are tuned on validation F1.
 
+Most transformer experiments were run in Kaggle Runtime with GPU acceleration. A single RoBERTa run takes about four minutes on Kaggle GPU. We also implemented a five-fold RoBERTa + TF-IDF ensemble script. However, its out-of-fold F1 was lower than the single split experiment, so it is treated as an additional experiment rather than the final model.
+
 \subsection{Baselines}
 The main baseline is TF-IDF + Logistic Regression. It is included because it is simple, reproducible, fast, and competitive for short-text classification. We also tested a TF-IDF + Linear SVM baseline locally during development, but logistic regression was kept as the main baseline because it provides calibrated probabilities for ensembling.
 
@@ -94,6 +104,7 @@ RoBERTa epoch 2 & 0.8575 & 0.8553 & 0.8043 & 0.8290 & 0.9063 \\
 RoBERTa epoch 3 & 0.8575 & 0.8564 & 0.8028 & 0.8287 & 0.9052 \\
 RoBERTa epoch 4 & 0.8562 & 0.8362 & 0.8272 & 0.8317 & 0.9064 \\
 RoBERTa + TF-IDF & 0.8562 & 0.8362 & 0.8272 & 0.8317 & 0.9080 \\
+5-fold RoBERTa + TF-IDF & 0.8409 & 0.8420 & 0.7753 & 0.8073 & 0.8966 \\
 \bottomrule
 \end{tabular}
 \caption{Validation results on the stratified split.}
@@ -101,6 +112,13 @@ RoBERTa + TF-IDF & 0.8562 & 0.8362 & 0.8272 & 0.8317 & 0.9080 \\
 \end{table}
 
 The transformer model substantially improves over the TF-IDF baseline: F1 increases from 0.7871 to 0.8317. This suggests that contextual representations help distinguish literal disaster reports from metaphorical uses of disaster-related vocabulary. The ensemble does not improve F1 over the best RoBERTa epoch on this split, but it improves ROC-AUC from 0.9064 to 0.9080, indicating slightly better ranking quality.
+
+The five-fold ensemble was expected to be more stable, but its out-of-fold F1 was only 0.8073. We therefore did not select it as the final model. This result is useful because it shows that the original 80/20 split is somewhat optimistic, and that cross-validation gives a stricter estimate of generalization. For the final project narrative, the five-fold experiment is kept as an ablation rather than as the main result.
+
+\subsection{Summary of Implemented Solutions}
+The final repository contains several reproducible components. First, it includes local scripts for data preparation, TF-IDF baseline training, transformer fine-tuning, checkpoint evaluation, prediction, and EDA. Second, it includes Kaggle Runtime scripts for GPU-based RoBERTa training and a five-fold ensemble experiment. Third, it includes analysis-only leakage audit scripts. These audit scripts are not used to build the submitted model; they are included to explain why the public leaderboard can contain near-perfect results that are not comparable to reproducible model-only approaches.
+
+The main sequence of experiments was the following. We started with TF-IDF + Logistic Regression as a fast baseline and obtained F1 = 0.7871. We then trained DistilBERT locally and obtained a stronger but still limited validation result. On Kaggle GPU, RoBERTa-base improved the score to F1 = 0.8317. We then combined RoBERTa with TF-IDF probabilities, which preserved F1 and slightly improved ROC-AUC. Finally, we tested five-fold ensembling and leakage diagnostics. The five-fold model did not outperform the single split setup, while the leakage audit clarified why leaderboard scores above 0.9 should be treated carefully.
 
 \subsection{Error Analysis}
 Manual inspection shows several recurring error types. First, metaphorical tweets such as entertainment, sports, or emotional exaggeration often contain words like ``crash'', ``fire'', ``storm'', or ``siren'', which can mislead both lexical and neural models. Second, very short tweets are difficult because they provide little context. Third, some positive examples require external event knowledge, for example a named location or event that is not self-explanatory from the tweet alone. Finally, the dataset contains duplicate and conflicting examples, which creates an upper bound on purely text-based performance.
