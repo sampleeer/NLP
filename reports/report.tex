@@ -74,11 +74,6 @@ Mean tokens & 17.34 & 17.55 \\
 
 The labeled training set is moderately imbalanced: 4,342 tweets are non-disaster and 3,271 are disaster-related. The positive class rate is 42.97\%. The keyword field is missing in only 0.8\% of train examples, while the location field is missing in 33.27\%, so the model uses keyword but not location by default.
 
-\subsection{Curated Annotation Subset}
-In addition to the original Kaggle labels, we created a manually curated evaluation subset. The goal of this subset is not to train a better Kaggle model, but to obtain a more difficult evaluation set focused on ambiguous and error-prone examples. Candidate tweets were selected from the training set using three signals: conflicting duplicate texts, disagreement between the TF-IDF baseline and the original Kaggle label, and baseline uncertainty. This produces a harder subset than a random sample, because it contains metaphorical usage, commercial posts with disaster words, duplicate conflicts, and short context examples.
-
-The curated subset contains 500 tweets. Each example keeps the original Kaggle label as \texttt{kaggle\_target}, while the new label is stored separately as \texttt{manual\_label}. The annotation protocol uses the following definition: label 1 is assigned when the tweet reports, describes, warns about, or directly references a real disaster, emergency, accident, violent event, evacuation, injury, death, or similar harmful real-world event; label 0 is assigned when disaster-related vocabulary is used metaphorically, commercially, in entertainment/sports contexts, or without evidence of a real emergency. The final draft annotation contains 382 negative examples and 118 positive examples. Confidence labels are also stored for auditability, because many examples are intentionally ambiguous.
-
 \section{Experiments}
 \subsection{Metrics}
 The primary metric is F1 score, matching the Kaggle competition. It is defined as:
@@ -120,31 +115,10 @@ The transformer model substantially improves over the TF-IDF baseline: F1 increa
 
 The five-fold ensemble was expected to be more stable, but its out-of-fold F1 was only 0.8073. We therefore did not select it as the final model. This result is useful because it shows that the original 80/20 split is somewhat optimistic, and that cross-validation gives a stricter estimate of generalization. For the final project narrative, the five-fold experiment is kept as an ablation rather than as the main result.
 
-\subsection{Results on the Curated Subset}
-Table~\ref{tab:curated-results} reports results on our manually curated difficult subset. The original Kaggle labels are included as a reference by comparing them against our manual labels. This is not a model, but it shows that the curated subset intentionally differs from the original labels in many difficult cases.
-
-\begin{table}[!tbh]
-\centering
-\small
-\begin{tabular}{lrrrrr}
-\toprule
-Approach & Accuracy & Precision & Recall & F1 & ROC-AUC \\
-\midrule
-Original Kaggle label & 0.4400 & 0.1955 & 0.4407 & 0.2708 & 0.4402 \\
-TF-IDF + LogReg & 0.7900 & 0.7097 & 0.1864 & 0.2953 & 0.8022 \\
-DistilBERT & 0.7320 & 0.4365 & 0.4661 & 0.4508 & 0.7063 \\
-\bottomrule
-\end{tabular}
-\caption{Results on the manually curated difficult subset of 500 tweets.}
-\label{tab:curated-results}
-\end{table}
-
-On this curated subset, DistilBERT obtains the best F1 among the evaluated approaches. The result should be interpreted carefully: the subset was selected to be difficult and is not a replacement for the Kaggle public leaderboard. However, it supports a project-level claim that, on our manually annotated difficult evaluation set, the transformer model is the strongest of the tested reproducible approaches. The TF-IDF model has higher accuracy and ROC-AUC but much lower recall, which means it is conservative on ambiguous disaster examples. DistilBERT gives up some precision but recovers more positive cases, leading to the best F1.
-
 \subsection{Summary of Implemented Solutions}
 The final repository contains several reproducible components. First, it includes local scripts for data preparation, TF-IDF baseline training, transformer fine-tuning, checkpoint evaluation, prediction, and EDA. Second, it includes Kaggle Runtime scripts for GPU-based RoBERTa training and a five-fold ensemble experiment. Third, it includes analysis-only leakage audit scripts. These audit scripts are not used to build the submitted model; they are included to explain why the public leaderboard can contain near-perfect results that are not comparable to reproducible model-only approaches.
 
-The main sequence of experiments was the following. We started with TF-IDF + Logistic Regression as a fast baseline and obtained F1 = 0.7871. We then trained DistilBERT locally and obtained a stronger but still limited validation result. On Kaggle GPU, RoBERTa-base improved the score to F1 = 0.8317. We then combined RoBERTa with TF-IDF probabilities, which preserved F1 and slightly improved ROC-AUC. Finally, we tested five-fold ensembling, leakage diagnostics, and the manually curated difficult subset. The five-fold model did not outperform the single split setup, while the leakage audit clarified why leaderboard scores above 0.9 should be treated carefully.
+The main sequence of experiments was the following. We started with TF-IDF + Logistic Regression as a fast baseline and obtained F1 = 0.7871. We then trained DistilBERT locally and obtained a stronger but still limited validation result. On Kaggle GPU, RoBERTa-base improved the score to F1 = 0.8317. We then combined RoBERTa with TF-IDF probabilities, which preserved F1 and slightly improved ROC-AUC. Finally, we tested five-fold ensembling and leakage diagnostics. The five-fold model did not outperform the single split setup, while the leakage audit clarified why leaderboard scores above 0.9 should be treated carefully.
 
 \subsection{Error Analysis}
 Manual inspection shows several recurring error types. First, metaphorical tweets such as entertainment, sports, or emotional exaggeration often contain words like ``crash'', ``fire'', ``storm'', or ``siren'', which can mislead both lexical and neural models. Second, very short tweets are difficult because they provide little context. Third, some positive examples require external event knowledge, for example a named location or event that is not self-explanatory from the tweet alone. Finally, the dataset contains duplicate and conflicting examples, which creates an upper bound on purely text-based performance.

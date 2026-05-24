@@ -1,0 +1,25 @@
+\subsection{Curated Annotation Subset}
+In addition to the original Kaggle labels, we created a manually curated evaluation subset. The goal of this subset is not to train a better Kaggle model, but to obtain a more difficult evaluation set focused on ambiguous and error-prone examples. Candidate tweets were selected from the training set using three signals: conflicting duplicate texts, disagreement between the TF-IDF baseline and the original Kaggle label, and baseline uncertainty. This produces a harder subset than a random sample, because it contains metaphorical usage, commercial posts with disaster words, duplicate conflicts, and short context examples.
+
+The curated subset contains 500 tweets. Each example keeps the original Kaggle label as \texttt{kaggle\_target}, while the new label is stored separately as \texttt{manual\_label}. The annotation protocol uses the following definition: label 1 is assigned when the tweet reports, describes, warns about, or directly references a real disaster, emergency, accident, violent event, evacuation, injury, death, or similar harmful real-world event; label 0 is assigned when disaster-related vocabulary is used metaphorically, commercially, in entertainment/sports contexts, or without evidence of a real emergency. The final draft annotation contains 382 negative examples and 118 positive examples. Confidence labels are also stored for auditability, because many examples are intentionally ambiguous.
+
+\subsection{Results on the Curated Subset}
+Table~\ref{tab:curated-results} reports results on our manually curated difficult subset. The original Kaggle labels are included as a reference by comparing them against our manual labels. This is not a model, but it shows that the curated subset intentionally differs from the original labels in many difficult cases.
+
+\begin{table}[!tbh]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Approach & Accuracy & Precision & Recall & F1 & ROC-AUC \\
+\midrule
+Original Kaggle label & 0.4400 & 0.1955 & 0.4407 & 0.2708 & 0.4402 \\
+TF-IDF + LogReg & 0.7900 & 0.7097 & 0.1864 & 0.2953 & 0.8022 \\
+DistilBERT & 0.7320 & 0.4365 & 0.4661 & 0.4508 & 0.7063 \\
+\bottomrule
+\end{tabular}
+\caption{Results on the manually curated difficult subset of 500 tweets.}
+\label{tab:curated-results}
+\end{table}
+
+On this curated subset, DistilBERT obtains the best F1 among the evaluated approaches. The result should be interpreted carefully: the subset was selected to be difficult and is not a replacement for the Kaggle public leaderboard. However, it supports a project-level claim that, on our manually annotated difficult evaluation set, the transformer model is the strongest of the tested reproducible approaches. The TF-IDF model has higher accuracy and ROC-AUC but much lower recall, which means it is conservative on ambiguous disaster examples. DistilBERT gives up some precision but recovers more positive cases, leading to the best F1.
