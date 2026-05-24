@@ -1,10 +1,58 @@
-\subsection{Curated Annotation Subset}
-In addition to the original Kaggle labels, we created a manually curated evaluation subset. The goal of this subset is not to train a better Kaggle model, but to obtain a more difficult evaluation set focused on ambiguous and error-prone examples. Candidate tweets were selected from the training set using three signals: conflicting duplicate texts, disagreement between the TF-IDF baseline and the original Kaggle label, and baseline uncertainty. This produces a harder subset than a random sample, because it contains metaphorical usage, commercial posts with disaster words, duplicate conflicts, and short context examples.
+\subsection{Manually Curated Difficult Evaluation Subset}
+\label{sec:curated-subset}
 
-The curated subset contains 500 tweets. Each example keeps the original Kaggle label as \texttt{kaggle\_target}, while the new label is stored separately as \texttt{manual\_label}. The annotation protocol uses the following definition: label 1 is assigned when the tweet reports, describes, warns about, or directly references a real disaster, emergency, accident, violent event, evacuation, injury, death, or similar harmful real-world event; label 0 is assigned when disaster-related vocabulary is used metaphorically, commercially, in entertainment/sports contexts, or without evidence of a real emergency. The final draft annotation contains 382 negative examples and 118 positive examples. Confidence labels are also stored for auditability, because many examples are intentionally ambiguous.
+The original Kaggle training set is useful for model development, but it also contains several properties that make leaderboard-style evaluation difficult to interpret. First, many tweets contain disaster-related words in metaphorical or commercial contexts. Examples include product listings with words such as ``flood light'', entertainment posts with words such as ``obliteration'', or emotional expressions such as ``I cannot drown my demons''. Second, the dataset contains duplicate texts and some duplicate groups have conflicting labels. Third, the public Kaggle leaderboard is known to be affected by leakage-related discussion and external label sources, so leaderboard score alone is not sufficient evidence that a model has learned a robust NLP decision rule.
 
-\subsection{Results on the Curated Subset}
-Table~\ref{tab:curated-results} reports results on our manually curated difficult subset. The original Kaggle labels are included as a reference by comparing them against our manual labels. This is not a model, but it shows that the curated subset intentionally differs from the original labels in many difficult cases.
+To address this, we created a separate curated evaluation subset. The purpose of this subset is not to improve the Kaggle submission by adding extra training data. Instead, it provides a project-specific evaluation set focused on the examples where the classification decision is most interesting: ambiguous cases, duplicate conflicts, baseline mistakes, and tweets where a literal disaster keyword does not necessarily imply a real disaster.
+
+\paragraph{Candidate Selection.}
+The subset was generated from the Kaggle training file, because those examples contain the original labels and can be audited without using hidden test labels. We selected 500 candidate tweets using the script \texttt{create\_annotation\_set.py}. The script computes a normalized text representation, identifies duplicate text groups, runs the TF-IDF baseline, and assigns a candidate reason to each row. Candidate rows were selected using the following signals:
+
+\begin{itemize}
+    \item \textbf{Conflicting duplicates:} the same canonical text appears multiple times in the training data with different original Kaggle labels.
+    \item \textbf{Baseline disagreement:} the TF-IDF baseline prediction differs from the original Kaggle label.
+    \item \textbf{Baseline uncertainty:} the TF-IDF probability is close to the decision boundary, which suggests that the example is hard for a lexical classifier.
+    \item \textbf{Short or context-poor examples:} very short tweets where the label depends on subtle context or world knowledge.
+\end{itemize}
+
+To avoid wasting annotation effort on exact repeated examples, the generator keeps at most one representative per canonical text. The final candidate file is stored as \texttt{data/annotations/manual\_review.csv}. It contains 500 unique text cases. The candidate reasons are not mutually exclusive: in the generated subset, 324 examples are marked as baseline-uncertain, 277 as baseline-disagreement cases, and 53 as conflicting duplicate cases.
+
+\paragraph{Annotation Schema.}
+The curated file keeps both the original Kaggle label and the new project label. This makes it possible to analyze how much the curated subset differs from the source dataset without overwriting the original labels. The most important columns are:
+
+\begin{itemize}
+    \item \texttt{id}: original Kaggle tweet id.
+    \item \texttt{text}: original tweet text.
+    \item \texttt{keyword} and \texttt{location}: optional metadata fields from the Kaggle dataset.
+    \item \texttt{kaggle\_target}: the original Kaggle training label.
+    \item \texttt{manual\_label}: the new curated label used for evaluation.
+    \item \texttt{confidence}: annotation confidence, one of \texttt{high}, \texttt{medium}, or \texttt{low}.
+    \item \texttt{annotation\_note}: a short explanation of the label decision.
+    \item \texttt{candidate\_reason}: why the example was selected for review.
+\end{itemize}
+
+\paragraph{Label Definition.}
+We use the following label definition for the curated subset. A tweet receives label 1 if it reports, describes, warns about, or directly references a real disaster, emergency, accident, violent event, evacuation, injury, death, public safety incident, or similar harmful real-world event. A tweet receives label 0 if disaster-related vocabulary is used metaphorically, commercially, in entertainment or sports contexts, as an idiom, or without enough evidence of a real emergency.
+
+The rule intentionally prioritizes the visible text. The annotator may use the \texttt{keyword} and \texttt{location} fields when they clarify the tweet, but hidden test labels, leaderboard feedback, and external leaked labels are not allowed. If the tweet is ambiguous and requires world knowledge that is not present in the text, the example is marked with lower confidence.
+
+\paragraph{Class Distribution.}
+The current curated subset contains 500 annotated examples: 382 examples are labeled as non-disaster and 118 examples are labeled as disaster-related. This gives a positive rate of 23.6\%, which is lower than in the original Kaggle training set. This is expected because many selected examples were chosen exactly because they contain disaster vocabulary in non-disaster contexts. The subset is therefore not meant to match the original data distribution; it is a stress-test set for difficult lexical ambiguity.
+
+The current annotation is a draft annotation pass. It contains many low-confidence examples because the subset was intentionally biased toward ambiguous cases. Before making a strong final dataset claim, low-confidence labels should be manually rechecked. For the current project analysis, confidence labels make this limitation explicit and auditable.
+
+\subsection{Evaluation Protocol on the Curated Subset}
+\label{sec:curated-eval}
+
+The curated subset is used only for evaluation. None of the models reported below were trained on \texttt{manual\_label}. The evaluation script \texttt{evaluate\_curated\_subset.py} loads rows with filled manual labels, applies the already trained models, and reports accuracy, precision, recall, F1, and ROC-AUC against \texttt{manual\_label}. This setup separates model training from manual evaluation and avoids turning the curated labels into training leakage.
+
+We evaluate three sources of predictions:
+
+\begin{itemize}
+    \item \textbf{Original Kaggle label:} not a model, but a reference showing how the original labels compare with our curated labels on the difficult subset.
+    \item \textbf{TF-IDF + Logistic Regression:} the classical sparse baseline with the validation-tuned threshold from the main experiment.
+    \item \textbf{DistilBERT:} the locally trained transformer checkpoint evaluated with its saved validation-tuned threshold.
+\end{itemize}
 
 \begin{table}[!tbh]
 \centering
@@ -22,4 +70,23 @@ DistilBERT & 0.7320 & 0.4365 & 0.4661 & 0.4508 & 0.7063 \\
 \label{tab:curated-results}
 \end{table}
 
-On this curated subset, DistilBERT obtains the best F1 among the evaluated approaches. The result should be interpreted carefully: the subset was selected to be difficult and is not a replacement for the Kaggle public leaderboard. However, it supports a project-level claim that, on our manually annotated difficult evaluation set, the transformer model is the strongest of the tested reproducible approaches. The TF-IDF model has higher accuracy and ROC-AUC but much lower recall, which means it is conservative on ambiguous disaster examples. DistilBERT gives up some precision but recovers more positive cases, leading to the best F1.
+\paragraph{Interpretation.}
+DistilBERT obtains the best F1 on the curated subset, with F1 = 0.4508. This is substantially higher than TF-IDF + Logistic Regression, which reaches F1 = 0.2953, and the original Kaggle labels used as direct predictions, which reach F1 = 0.2708 against the curated labels. This supports the conclusion that the transformer handles difficult ambiguous examples better than the classical lexical baseline when the evaluation target is the curated label definition.
+
+The TF-IDF model has higher accuracy and ROC-AUC than DistilBERT, but this is caused by conservative behavior on an imbalanced difficult subset. TF-IDF predicts relatively few positive examples: its precision is 0.7097, but recall is only 0.1864. In practical terms, the model avoids many false positives, but misses most real-disaster examples in this stress-test set. DistilBERT has lower precision, but much higher recall, which improves F1. Since the project metric is F1, DistilBERT is the strongest evaluated approach on this curated subset.
+
+The low score of the original Kaggle label reference does not mean that the Kaggle dataset is invalid. It means that our curated subset deliberately focuses on cases where labels are debatable, duplicated, or inconsistent under a stricter visible-text annotation rule. This is why the curated subset should be presented as a separate project-specific evaluation set, not as a replacement for the official Kaggle benchmark.
+
+\paragraph{Claim Supported by This Experiment.}
+The strongest defensible claim is:
+
+\begin{quote}
+On our manually curated difficult evaluation subset of 500 disaster-tweet examples, DistilBERT achieved the highest F1 among the evaluated reproducible approaches.
+\end{quote}
+
+This is not a claim of global SotA on the Kaggle leaderboard. It is a project-level result on a newly curated evaluation subset. It is useful for the course requirement because the project includes additional annotation, a documented annotation protocol, and a comparison of multiple approaches on that project-specific labeled data.
+
+\paragraph{Limitations.}
+The curated subset has three main limitations. First, it is intentionally biased toward difficult examples, so the absolute F1 values are lower than on the regular validation split and should not be compared directly with Kaggle leaderboard scores. Second, the annotation is a draft pass and contains many low-confidence examples; a stronger final version should include a second review pass, especially for low-confidence rows. Third, the subset has only 500 examples, so the result is useful as supporting project evidence but not enough for a broad benchmark claim.
+
+Despite these limitations, the curated subset adds value to the project. It demonstrates that the solution is not only a Kaggle submission pipeline, but also an NLP analysis with a documented evaluation protocol, a custom annotation layer, and an explicit discussion of ambiguity and label quality.
