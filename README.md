@@ -64,6 +64,20 @@ PYTHONPATH=src python -m disaster_tweets.predict --config configs/default.yaml -
 PYTHONPATH=src python -m disaster_tweets.predict --config configs/default.yaml --model ensemble
 ```
 
+Create a leakage-based submission from the original Figure Eight/Data For
+Everyone CSV:
+
+```bash
+kaggle datasets download jannesklaas/disasters-on-social-media -p data/external --unzip
+PYTHONPATH=src python -m disaster_tweets.make_leakage_submission
+```
+
+This aligns Kaggle `train + test`, sorted by `id`, with
+`data/external/socialmedia-disaster-tweets-DFE.csv`. It validates the alignment
+against known train labels before writing `submissions/leakage_submission.csv`.
+Use this only when the experiment explicitly allows external-label leakage; it
+is not a fair model-only score.
+
 ## Planned Report Claims
 
 The report should compare:
